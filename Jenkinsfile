@@ -11,13 +11,13 @@ pipeline {
         DATABASE_USERNAME="${POSTGRESQL_CRED_USR}"
         DATABASE_PASSWORD="${POSTGRESQL_CRED_PSW}"
 
-        MINIO_CRED = credentials('dainf_labs_minio_id')
-        MINIO_URL="https://minio.app.pb.utfpr.edu.br"
-        MINIO_BUCKET="idr-dev"
-        MINIO_ACCESS_KEY="${MINIO_CRED_USR}"
-        MINIO_SECRET_KEY="${MINIO_CRED_PSW}"
-        MINIO_SECURE=true
-        MINIO_PORT=443
+        // Anexos no RustFS compartilhado (server-config/minio/docker-compose-rustfs.yml), pela rede docker "web".
+        // Credencial = access key/secret key do usuario RustFS com acesso so a este bucket.
+        RUSTFS_CRED = credentials('idr-rustfs-id')
+        RUSTFS_URL="http://rustfs:9000"
+        RUSTFS_BUCKET="idr"
+        RUSTFS_ACCESS_KEY="${RUSTFS_CRED_USR}"
+        RUSTFS_SECRET_KEY="${RUSTFS_CRED_PSW}"
 
         CORS_ALLOWED_ORIGINS="https://idr.app.pb.utfpr.edu.br"
     }

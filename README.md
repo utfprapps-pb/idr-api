@@ -178,7 +178,7 @@ Classes em pacotes `..domain..exceptions..` devem terminar com **`Exception`** (
 - `./mvnw test`: testes unitários, MockMvc e ArchUnit. Não precisa de Docker.
 - `./mvnw verify -Pit`: testes com a tag `integration`, contra um Postgres descartável (Testcontainers). Precisa de Docker e nunca usa o banco de desenvolvimento.
   - Persistência: anote com `@PersistenceAdapterTest`.
-  - API ponta a ponta: anote com `@ApiIntegrationTest` e estenda `ApiTestSupport` (JWT de `tecnico1@idr.com`, MinIO mockado).
+  - API ponta a ponta: anote com `@ApiIntegrationTest` e estenda `ApiTestSupport` (JWT de `tecnico1@idr.com`, storage mockado).
 
 ---
 
