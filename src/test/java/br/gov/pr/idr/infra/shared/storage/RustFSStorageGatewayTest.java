@@ -4,7 +4,6 @@ import br.gov.pr.idr.domain.shared.tactical.exceptions.NotFoundException;
 import io.minio.BucketExistsArgs;
 import io.minio.GetObjectArgs;
 import io.minio.GetObjectResponse;
-import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
@@ -26,44 +25,35 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("MinioStorageGateway")
-class MinioStorageGatewayTest {
+@DisplayName("RustFSStorageGateway")
+class RustFSStorageGatewayTest {
 
     @Mock MinioClient client;
-    private MinioStorageGateway gateway;
+    private RustFSStorageGateway gateway;
 
     @BeforeEach
     void setUp() {
-        final var properties = new MinioProperties("http://localhost:9000", "key", "secret", "test-bucket");
-        gateway = new MinioStorageGateway(client, properties);
+        final var properties = new StorageProperties("http://localhost:9000", "key", "secret", "test-bucket");
+        gateway = new RustFSStorageGateway(client, properties);
     }
 
     @Test
-    @DisplayName("deve criar o bucket quando ele não existe")
-    void shouldCreateBucketWhenMissing() throws Exception {
+    @DisplayName("só verifica o bucket, sem tentar criá-lo, quando ele não existe")
+    void shouldOnlyCheckBucketWhenMissing() throws Exception {
         when(client.bucketExists(any(BucketExistsArgs.class))).thenReturn(false);
 
-        gateway.ensureBucketExists();
+        assertDoesNotThrow(() -> gateway.checkBucket());
 
-        verify(client).makeBucket(any(MakeBucketArgs.class));
+        verify(client).bucketExists(any(BucketExistsArgs.class));
+        verifyNoMoreInteractions(client);
     }
 
     @Test
-    @DisplayName("não deve recriar o bucket quando ele já existe")
-    void shouldNotRecreateBucketWhenExists() throws Exception {
-        when(client.bucketExists(any(BucketExistsArgs.class))).thenReturn(true);
-
-        gateway.ensureBucketExists();
-
-        verify(client, never()).makeBucket(any(MakeBucketArgs.class));
-    }
-
-    @Test
-    @DisplayName("deve lançar IllegalStateException quando a verificação do bucket falha")
-    void shouldThrowWhenEnsureBucketExistsFails() throws Exception {
+    @DisplayName("não deve impedir a subida quando a verificação do bucket falha")
+    void shouldNotThrowWhenBucketCheckFails() throws Exception {
         when(client.bucketExists(any(BucketExistsArgs.class))).thenThrow(new IOException("boom"));
 
-        assertThrows(IllegalStateException.class, () -> gateway.ensureBucketExists());
+        assertDoesNotThrow(() -> gateway.checkBucket());
     }
 
     @Test
@@ -106,6 +96,17 @@ class MinioStorageGatewayTest {
     }
 
     @Test
+    @DisplayName("deve lançar NotFoundException quando o RustFS responde NoSuchObject")
+    void shouldThrowNotFoundWhenObjectMissing() throws Exception {
+        final var errorResponse = new ErrorResponse(
+                "NoSuchObject", "not found", "test-bucket", "key.pdf", null, null, null);
+        when(client.getObject(any(GetObjectArgs.class)))
+                .thenThrow(new ErrorResponseException(errorResponse, null, "test-bucket"));
+
+        assertThrows(NotFoundException.class, () -> gateway.retrieve("key.pdf"));
+    }
+
+    @Test
     @DisplayName("deve lançar IllegalStateException para outras falhas de recuperação")
     void shouldThrowIllegalStateForOtherRetrieveFailures() throws Exception {
         when(client.getObject(any(GetObjectArgs.class))).thenThrow(new IOException("boom"));
@@ -114,7 +115,7 @@ class MinioStorageGatewayTest {
     }
 
     @Test
-    @DisplayName("deve lançar IllegalStateException quando o ErrorResponseException não for NoSuchKey")
+    @DisplayName("deve lançar IllegalStateException quando o ErrorResponseException não for de objeto inexistente")
     void shouldThrowIllegalStateForOtherErrorResponseCodes() throws Exception {
         final var errorResponse = new ErrorResponse(
                 "InternalError", "internal error", "test-bucket", "key.pdf", null, null, null);

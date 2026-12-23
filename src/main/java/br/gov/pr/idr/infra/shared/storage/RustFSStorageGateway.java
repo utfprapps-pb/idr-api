@@ -4,41 +4,51 @@ import br.gov.pr.idr.domain.shared.tactical.exceptions.NotFoundException;
 import br.gov.pr.idr.domain.shared.storage.StorageGateway;
 import io.minio.BucketExistsArgs;
 import io.minio.GetObjectArgs;
-import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
 import io.minio.errors.ErrorResponseException;
 import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.util.Set;
 
+/**
+ * Anexos no RustFS. A API acessa o storage pela rede interna e entrega os arquivos ao navegador;
+ * o bucket fica privado e nunca é acessado direto pelo cliente.
+ */
+@Slf4j
 @Component
-public class MinioStorageGateway implements StorageGateway {
+public class RustFSStorageGateway implements StorageGateway {
+
+    private static final Set<String> NOT_FOUND_CODES = Set.of("NoSuchKey", "NoSuchObject", "NotFound");
 
     private final MinioClient client;
-    private final MinioProperties properties;
+    private final StorageProperties properties;
 
-    public MinioStorageGateway(final MinioClient client, final MinioProperties properties) {
+    public RustFSStorageGateway(final MinioClient client, final StorageProperties properties) {
         this.client = client;
         this.properties = properties;
     }
 
+    /**
+     * Só verifica o bucket. Ele é criado no console do RustFS, e a credencial da aplicação não tem
+     * permissão para criar buckets. Falha aqui não impede a aplicação de subir.
+     */
     @PostConstruct
-    public void ensureBucketExists() {
+    public void checkBucket() {
         try {
             final var exists = client.bucketExists(BucketExistsArgs.builder()
                     .bucket(properties.bucketName())
                     .build());
             if (!exists) {
-                client.makeBucket(MakeBucketArgs.builder()
-                        .bucket(properties.bucketName())
-                        .build());
+                log.warn("Bucket do storage não encontrado: {}", properties.bucketName());
             }
         } catch (Exception e) {
-            throw new IllegalStateException("Falha ao inicializar o bucket do MinIO: " + properties.bucketName(), e);
+            log.warn("Não foi possível verificar o bucket do storage: {}", properties.bucketName(), e);
         }
     }
 
@@ -52,7 +62,7 @@ public class MinioStorageGateway implements StorageGateway {
                     .contentType(contentType)
                     .build());
         } catch (Exception e) {
-            throw new IllegalStateException("Falha ao armazenar o arquivo no MinIO: " + key, e);
+            throw new IllegalStateException("Falha ao armazenar o arquivo no storage: " + key, e);
         }
     }
 
@@ -64,12 +74,12 @@ public class MinioStorageGateway implements StorageGateway {
                 .build())) {
             return response.readAllBytes();
         } catch (ErrorResponseException e) {
-            if ("NoSuchKey".equals(e.errorResponse().code())) {
+            if (NOT_FOUND_CODES.contains(e.errorResponse().code())) {
                 throw NotFoundException.with("Arquivo não encontrado no storage: " + key);
             }
-            throw new IllegalStateException("Falha ao recuperar o arquivo do MinIO: " + key, e);
+            throw new IllegalStateException("Falha ao recuperar o arquivo do storage: " + key, e);
         } catch (Exception e) {
-            throw new IllegalStateException("Falha ao recuperar o arquivo do MinIO: " + key, e);
+            throw new IllegalStateException("Falha ao recuperar o arquivo do storage: " + key, e);
         }
     }
 
@@ -81,7 +91,7 @@ public class MinioStorageGateway implements StorageGateway {
                     .object(key)
                     .build());
         } catch (Exception e) {
-            throw new IllegalStateException("Falha ao remover o arquivo do MinIO: " + key, e);
+            throw new IllegalStateException("Falha ao remover o arquivo do storage: " + key, e);
         }
     }
 }

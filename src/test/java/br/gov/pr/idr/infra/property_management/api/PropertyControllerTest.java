@@ -154,7 +154,10 @@ class PropertyControllerTest {
         mockMvc.perform(get("/v1/properties/" + id + "/attachments/" + attachmentId))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "application/pdf"))
-                .andExpect(header().string("Content-Disposition", "attachment; filename=\"contrato.pdf\""));
+                .andExpect(header().string("Content-Disposition",
+                        "attachment; filename=\"contrato.pdf\"; filename*=UTF-8''contrato.pdf"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Content-Security-Policy", "default-src 'none'; sandbox"));
     }
 
     @Test

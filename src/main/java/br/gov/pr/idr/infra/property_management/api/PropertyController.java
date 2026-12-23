@@ -21,6 +21,7 @@ import br.gov.pr.idr.infra.property_management.property.models.update.UpdateProp
 import br.gov.pr.idr.infra.shared.support.AuthenticationSupport;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +31,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -108,7 +110,12 @@ public class PropertyController {
         final var output = getPropertyAttachmentUseCase.execute(GetPropertyAttachmentCommand.from(id, attachmentId));
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(output.contentType()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + output.fileName() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(output.fileName(), StandardCharsets.UTF_8)
+                        .build()
+                        .toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
                 .body(output.content());
     }
 

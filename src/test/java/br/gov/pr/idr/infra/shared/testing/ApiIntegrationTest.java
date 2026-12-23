@@ -17,7 +17,7 @@ import java.lang.annotation.Target;
  * Teste de API ponta a ponta: a aplicação inteira (filtros de segurança, controllers, use cases, gateways) via
  * HTTP contra um Postgres real em Docker, populado pelo {@code import.sql}. Tag {@code integration}: ignorado no
  * {@code mvn test}, roda sob demanda com {@code ./mvnw verify -Pit}. Cada teste roda numa transação desfeita ao
- * final. O armazenamento de objetos é mockado, então o contexto sobe sem MinIO. Estenda {@link ApiTestSupport}
+ * final. O armazenamento de objetos é mockado, então o contexto sobe sem RustFS. Estenda {@link ApiTestSupport}
  * para ter o cliente autenticado.
  */
 @Target(ElementType.TYPE)

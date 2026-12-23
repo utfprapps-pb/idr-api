@@ -29,23 +29,47 @@ services:
       - idr-db
     depends_on:
       - idr-db
-      - minio
+      - rustfs
 
-  minio:
-    container_name: minio
-    image: minio/minio
-    command: server /data --console-address ":9001"
+  # Storage S3-compativel local (mesma imagem do servidor). Console em http://localhost:9001.
+  rustfs:
+    container_name: idr-rustfs
+    image: rustfs/rustfs:1.0.6
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+      RUSTFS_CONSOLE_ENABLE: "true"
     volumes:
-      - idr-minio:/data
+      - idr-rustfs:/data
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     networks:
       - idr-db
     restart: unless-stopped
+
+  # Cria o bucket uma vez; em producao o bucket e criado no console do RustFS.
+  rustfs-init:
+    image: amazon/aws-cli
+    depends_on:
+      - rustfs
+    environment:
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
+      AWS_DEFAULT_REGION: us-east-1
+      BUCKET: ${RUSTFS_BUCKET:-idr-property-attachments}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+          aws --endpoint-url http://rustfs:9000 s3api head-bucket --bucket "$$BUCKET" && exit 0
+          aws --endpoint-url http://rustfs:9000 s3 mb "s3://$$BUCKET" && exit 0
+          sleep 2
+        done
+        exit 1
+    networks:
+      - idr-db
+    restart: "no"
 
 networks:
   idr-db:
@@ -53,4 +77,4 @@ networks:
 
 volumes:
   idr-db:
-  idr-minio:
+  idr-rustfs:
